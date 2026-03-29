@@ -1,0 +1,16 @@
+node_modules/
+.next/
+.run/
+.cache/
+coverage/
+dist/
+public/uploads/
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+image/
+*.traineddata
+*.log
+*.tsbuildinfo

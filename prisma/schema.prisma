@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  EMPLOYEE
+}
+
+enum ExpenseCategory {
+  FOOD
+  TRAVEL
+  ACCOMMODATION
+  EQUIPMENT
+  MEDICAL
+  ENTERTAINMENT
+  MISCELLANEOUS
+}
+
+enum ExpenseStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum ApprovalRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum NotificationType {
+  APPROVAL_ASSIGNED
+  APPROVAL_ACTIVITY
+  EXPENSE_APPROVED
+  EXPENSE_REJECTED
+  SYSTEM
+}
+
+model Company {
+  id             String         @id @default(cuid())
+  name           String
+  country        String
+  currency       String
+  currencySymbol String
+  createdAt      DateTime       @default(now())
+  users          User[]
+  approvalRules  ApprovalRule[]
+}
+
+model User {
+  id                     String                 @id @default(cuid())
+  name                   String
+  email                  String                 @unique
+  passwordHash           String
+  role                   UserRole
+  companyId              String
+  managerId              String?
+  createdAt              DateTime               @default(now())
+  company                Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  manager                User?                  @relation("ManagerToReports", fields: [managerId], references: [id], onDelete: SetNull)
+  directReports          User[]                 @relation("ManagerToReports")
+  expenses               Expense[]              @relation("EmployeeExpenses")
+  assignedApprovals      ApprovalRequest[]      @relation("ApproverRequests")
+  auditLogs              AuditLog[]             @relation("AuditActor")
+  approvalRuleApprovals  ApprovalRuleApprover[] @relation("RuleApproverUser")
+  notifications          Notification[]
+
+  @@index([companyId, role, createdAt])
+  @@index([managerId])
+}
+
+model Expense {
+  id                      String         @id @default(cuid())
+  employeeId              String
+  title                   String
+  description             String
+  category                ExpenseCategory
+  date                    DateTime
+  amount                  Float
+  currency                String
+  amountInCompanyCurrency Float
+  exchangeRate            Float
+  receiptUrl              String?
+  status                  ExpenseStatus
+  remarks                 String?
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+  employee                User           @relation("EmployeeExpenses", fields: [employeeId], references: [id], onDelete: Cascade)
+  approvalRequests        ApprovalRequest[]
+  auditLogs               AuditLog[]
+
+  @@index([employeeId, status, createdAt])
+  @@index([date])
+}
+
+model ApprovalRule {
+  id                        String                 @id @default(cuid())
+  companyId                 String
+  name                      String
+  description               String?
+  isManagerApprover         Boolean                @default(false)
+  isSequential              Boolean                @default(true)
+  minimumApprovalPercentage Int?
+  createdAt                 DateTime               @default(now())
+  company                   Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  approvers                 ApprovalRuleApprover[]
+
+  @@index([companyId, createdAt])
+}
+
+model ApprovalRuleApprover {
+  id         String       @id @default(cuid())
+  ruleId     String
+  approverId String
+  sequence   Int
+  isRequired Boolean      @default(false)
+  createdAt  DateTime     @default(now())
+  rule       ApprovalRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  approver   User         @relation("RuleApproverUser", fields: [approverId], references: [id], onDelete: Cascade)
+
+  @@unique([ruleId, sequence])
+  @@unique([ruleId, approverId])
+}
+
+model ApprovalRequest {
+  id         String                @id @default(cuid())
+  expenseId  String
+  approverId String
+  status     ApprovalRequestStatus
+  comments   String?
+  actionedAt DateTime?
+  sequence   Int
+  createdAt  DateTime              @default(now())
+  expense    Expense               @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  approver   User                  @relation("ApproverRequests", fields: [approverId], references: [id], onDelete: Cascade)
+
+  @@index([expenseId])
+  @@index([approverId])
+  @@index([expenseId, status])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  expenseId String
+  actorId   String
+  actorName String
+  action    String
+  comments  String?
+  createdAt DateTime @default(now())
+  expense   Expense  @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  actor     User     @relation("AuditActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([expenseId, createdAt])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  link      String?
+  type      NotificationType @default(SYSTEM)
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@index([createdAt])
+}

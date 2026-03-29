@@ -1,0 +1,14 @@
+.git
+.github
+.next
+.run
+.cache
+node_modules
+npm-debug.log
+.env
+.env.local
+public/uploads
+coverage
+image
+*.traineddata
+tsconfig.tsbuildinfo

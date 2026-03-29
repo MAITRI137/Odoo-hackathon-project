@@ -1,0 +1,35 @@
+services:
+  expenseflow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: expenseflow
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      NEXTAUTH_SECRET: "expenseflow-compose-secret"
+      NEXT_TELEMETRY_DISABLED: "1"
+      POSTGRES_DB: "expenseflow"
+      POSTGRES_USER: "expenseflow"
+      POSTGRES_PASSWORD: "expenseflow"
+      SMTP_HOST: ""
+      SMTP_PORT: ""
+      SMTP_USER: ""
+      SMTP_PASS: ""
+      SMTP_FROM: ""
+    volumes:
+      - expenseflow_pgdata:/var/lib/postgresql/data
+      - expenseflow_uploads:/app/public/uploads
+      - expenseflow_cache:/app/.cache/expenseflow
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:3000/login >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+
+volumes:
+  expenseflow_pgdata:
+  expenseflow_uploads:
+  expenseflow_cache:
